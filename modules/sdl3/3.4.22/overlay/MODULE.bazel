@@ -2,7 +2,7 @@
 
 module(
     name = "sdl3",
-    version = "3.4.20",
+    version = "3.4.22",
     bazel_compatibility = [">=7.4.0"],
     compatibility_level = 1,
 )
