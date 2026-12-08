@@ -264,13 +264,14 @@ jobs:
               sys.exit("testver gets %s without -isystem" % sys.argv[2])
           PY
 
-  test-ubuntu2004:
-    # The oldest image of the BCR presubmit, with a toolchain of the GCC 9 era.
-    # GitHub has no such runner, so the job runs in a container.
-    name: Ubuntu 20.04 x64, Bazel ${{ matrix.bazel }}
+  test-debian13:
+    # Debian 13 is a platform of the BCR presubmit, and its GCC 14 is newer
+    # than the default compiler of each Ubuntu runner. GitHub has no such
+    # runner, so the job runs in a container.
+    name: Debian 13 x64, Bazel ${{ matrix.bazel }}
     needs: render
     runs-on: ubuntu-24.04
-    container: ubuntu:20.04
+    container: debian:13
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -324,7 +325,7 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          - { name: "Ubuntu 20.04", tag: "ubuntu:20.04", id: ubuntu2004 }
+          - { name: "Ubuntu 22.04", tag: "ubuntu:22.04", id: ubuntu2204 }
           - { name: "Ubuntu 24.04", tag: "ubuntu:24.04", id: ubuntu2404 }
     steps:
       - name: Install a toolchain and bazelisk
@@ -396,7 +397,7 @@ jobs:
     # The one required check. It fails if a job before it did not pass.
     name: Gate
     if: always()
-    needs: [render, test, consumers, test-ubuntu2004, oracle, permalinks]
+    needs: [render, test, consumers, test-debian13, oracle, permalinks]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
