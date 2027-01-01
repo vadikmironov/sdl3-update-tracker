@@ -25,7 +25,8 @@ PACKAGES=(
     ca-certificates cmake curl gcc libc6-dev make pkg-config
     # X11 and Wayland: SDL needs the headers at build time and loads the
     # libraries at runtime. The same set as the BCR modules the overlay depends
-    # on; no libxss-dev / libxtst-dev (Xscrnsaver, XTest), no libdecor-0-dev.
+    # on; no libxss-dev / libxtst-dev (Xscrnsaver, XTest), no libdecor-0-dev
+    # (off by default).
     libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev
     libwayland-dev libxkbcommon-dev
     # ALSA headers, loaded at runtime too.

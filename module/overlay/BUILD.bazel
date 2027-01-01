@@ -1,5 +1,6 @@
 """SDL3 built from source with rules_cc, linked statically."""
 
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_cc_autoconf//autoconf:autoconf.bzl", "autoconf")
 load("@rules_cc_autoconf//autoconf:autoconf_hdr.bzl", "autoconf_hdr")
@@ -9,6 +10,7 @@ load(
     ":sdl3_config_checks.bzl",
     "SDL3_CONFIG_CHECKS_COMPILER",
     "SDL3_CONFIG_CHECKS_LIBC",
+    "SDL3_CONFIG_CHECKS_LIBDECOR",
     "SDL3_CONFIG_CHECKS_LINUX",
 )
 load(":wayland_protocols.bzl", "wayland_protocol_sources")
@@ -119,9 +121,24 @@ cc_library(
 # Linux-only, so a wildcard build does not run the probes elsewhere.
 _LINUX_ONLY = ["@platforms//os:linux"]
 
+bool_flag(
+    name = "with_libdecor",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "linux_with_libdecor",
+    constraint_values = _LINUX_ONLY,
+    flag_values = {":with_libdecor": "true"},
+)
+
 autoconf(
     name = "autoconf",
-    checks = SDL3_CONFIG_CHECKS_LIBC + SDL3_CONFIG_CHECKS_COMPILER + SDL3_CONFIG_CHECKS_LINUX,
+    checks = SDL3_CONFIG_CHECKS_LIBC + SDL3_CONFIG_CHECKS_COMPILER + SDL3_CONFIG_CHECKS_LINUX + select({
+        ":linux_with_libdecor": SDL3_CONFIG_CHECKS_LIBDECOR,
+        "//conditions:default": [],
+    }),
     target_compatible_with = _LINUX_ONLY,
 )
 
@@ -135,23 +152,33 @@ genrule(
     target_compatible_with = _LINUX_ONLY,
 )
 
+_LINUX_CONFIG_SUBSTITUTIONS = {
+    # Not the headers' version: these decide which libxkbcommon symbols SDL
+    # demands from the library it dlopens, and a missing one disables the
+    # Wayland driver at runtime with no diagnostic. 0.5.0 is SDL's floor.
+    # https://github.com/libsdl-org/SDL/blob/release-%{upstream_version}/src/video/wayland/SDL_waylandsym.h#L164-L174
+    "@SDL_XKBCOMMON_VERSION_MAJOR@": "0",
+    "@SDL_XKBCOMMON_VERSION_MINOR@": "5",
+    "@SDL_XKBCOMMON_VERSION_PATCH@": "0",
+    "@SDL_LIBDECOR_VERSION_MAJOR@": "0",
+    # Only read under SDL_DEFAULT_ASSERT_LEVEL_CONFIGURED, which is off.
+    "@SDL_DEFAULT_ASSERT_LEVEL@": "",
+}
+
 autoconf_hdr(
     name = "config_h",
     out = "bazel/linux/SDL_build_config.h",
-    substitutions = {
-        # Not the headers' version: these decide which libxkbcommon symbols SDL
-        # demands from the library it dlopens, and a missing one disables the
-        # Wayland driver at runtime with no diagnostic. 0.5.0 is SDL's floor.
-        # https://github.com/libsdl-org/SDL/blob/release-%{upstream_version}/src/video/wayland/SDL_waylandsym.h#L164-L174
-        "@SDL_XKBCOMMON_VERSION_MAJOR@": "0",
-        "@SDL_XKBCOMMON_VERSION_MINOR@": "5",
-        "@SDL_XKBCOMMON_VERSION_PATCH@": "0",
-        "@SDL_LIBDECOR_VERSION_MAJOR@": "0",
-        "@SDL_LIBDECOR_VERSION_MINOR@": "0",
-        "@SDL_LIBDECOR_VERSION_PATCH@": "0",
-        # Only read under SDL_DEFAULT_ASSERT_LEVEL_CONFIGURED, which is off.
-        "@SDL_DEFAULT_ASSERT_LEVEL@": "",
-    },
+    substitutions = select({
+        # The version matches the libdecor header dependency in MODULE.bazel.
+        ":linux_with_libdecor": _LINUX_CONFIG_SUBSTITUTIONS | {
+            "@SDL_LIBDECOR_VERSION_MINOR@": "2",
+            "@SDL_LIBDECOR_VERSION_PATCH@": "5",
+        },
+        "//conditions:default": _LINUX_CONFIG_SUBSTITUTIONS | {
+            "@SDL_LIBDECOR_VERSION_MINOR@": "0",
+            "@SDL_LIBDECOR_VERSION_PATCH@": "0",
+        },
+    }),
     target_compatible_with = _LINUX_ONLY,
     template = ":build_config_h_in",
     deps = [":autoconf"],
@@ -456,7 +483,10 @@ cc_headers_only(
         "@wayland//:wayland_cursor",
         "@wayland//:wayland_egl",
         "@xkbcommon//:xkbcommon_headers",
-    ],
+    ] + select({
+        ":linux_with_libdecor": ["@libdecor//:headers"],
+        "//conditions:default": [],
+    }),
 )
 
 cc_library(
