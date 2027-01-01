@@ -140,6 +140,17 @@ jobs:
           bazel $startup test --verbose_failures --test_output=errors "${flags[@]}" \
             "@${{ needs.render.outputs.module }}//..."
 
+      # What BCR presubmit runs as verify_targets_with_libdecor. The flag is off
+      # by default, so no other job builds this code.
+      - name: Build with Wayland libdecor support
+        if: matrix.platform.runner == 'ubuntu-24.04'
+        working-directory: rendered/consumers/default
+        timeout-minutes: 25
+        run: |
+          registry="file://$(cd ../../registry && pwd)"
+          bazel build --verbose_failures --registry="$registry" --registry=https://bcr.bazel.build \
+            --@sdl3//:with_libdecor=true @sdl3//:sdl3
+
       # What BCR presubmit runs as bcr_test_module: a separate module that links
       # @sdl3 as a consumer does. BCR points it at the extracted source with
       # local_path_override; here the module comes from the rendered registry

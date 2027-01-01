@@ -616,7 +616,7 @@ _X11_FIXED = [
 ]
 
 # Wayland, loaded at runtime by soname; the protocol code is generated from
-# the XML files SDL ships. No libdecor (no Bazel module).
+# the XML files SDL ships. Libdecor support is selected separately.
 # https://github.com/libsdl-org/SDL/blob/release-%{upstream_version}/cmake/sdlchecks.cmake#L643-L763
 _WAYLAND_FIXED = [
     checks.AC_DEFINE("SDL_VIDEO_DRIVER_WAYLAND", "1"),
@@ -634,3 +634,8 @@ SDL3_CONFIG_CHECKS_LINUX = (
     _X11_FIXED +
     _WAYLAND_FIXED
 )
+
+SDL3_CONFIG_CHECKS_LIBDECOR = [
+    checks.AC_DEFINE("HAVE_LIBDECOR_H", "1"),
+    checks.AC_DEFINE("SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC_LIBDECOR", '"libdecor-0.so.0"'),
+]
